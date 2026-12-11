@@ -1,0 +1,469 @@
+Last full run: 11 Dec 2026
+
+Database rules (db/tests/run_tests.mjs):        179 passed, 0 failed
+App live mode via PostgREST (live.test.ts):     139 passed, 0 failed
+Server functions (functions.test.ts):          47 passed, 0 failed
+Server functions type-checked in Deno 2.9:     6 of 6 ok (deno check)
+Browser runs on the demo build (app/e2e*.py): 4 of 4, no page errors
+
+----- database rules -----
+migrated 20261116000001_schema.sql
+migrated 20261116000002_functions.sql
+migrated 20261116000003_security.sql
+migrated 20261125000001_import.sql
+migrated 20261126000001_payments_and_staff.sql
+migrated 20261207000001_operations.sql
+migrated 20261211000001_phase2.sql
+
+Customers
+  pass  counter registers a customer
+  pass  same phone again is refused  (Phone number 0123456789 is already registered)
+  pass  no privacy consent is refused  (The customer must accept the privacy notice first)
+  pass  plate stored as ABC1234
+  pass  phone stored as 0123456789
+
+Selling at list price
+  pass  counter sells a wash package with no discount
+  pass  package issued with 10 uses
+  pass  sale completed at the list price
+
+Using a package
+  pass  counter uses one wash
+  pass  balance is now 9
+  pass  another customer's car cannot use the package  (This car is not registered to the package owner)
+  pass  counter cannot use a package at another branch  (You can only work in your own branch)
+  pass  branch 2 staff can use the HQ package (any branch)
+  pass  balance is now 8 after use at branch 2
+
+Discounts need approval
+  pass  counter asks for a RM 50 discount
+  pass  sale waits for approval
+  pass  no package issued before approval
+  pass  a discount without a reason is refused  (A reason is required for any discount)
+  pass  counter cannot approve  (Only a manager or the owner can approve)
+  pass  wrong manager PIN is refused (wrong_pin)
+  pass  right manager PIN approves at the counter
+  pass  sale completed at RM 450 after approval
+  pass  manager cannot approve above their RM 50 limit  (This discount is above your limit; the owner must approve it)
+  pass  owner can approve any amount
+  pass  manager declines a discount
+  pass  counter then sells at list price
+  pass  sale completed at RM 80 list price
+  pass  after five wrong PINs in 10 minutes, the next try is locked  (Too many wrong PINs. Try again in 10 minutes)
+
+Car rules
+  pass  manager adds a second car directly
+  pass  one-car polish package refuses the second car  (This package can only be used on its named car)
+  pass  counter requests moving the polish package to the second car
+  pass  manager approves the car change
+  pass  polish package now works on the second car
+  pass  counter adds a third car (needs approval: customer has an any-car package)
+  pass  the third car cannot use packages before approval  (This car is waiting for manager approval)
+  pass  manager approves the new car
+  pass  the third car can now use the wash package
+
+Limits on packages
+  pass  a package with no uses left is refused  (No uses left on this package)
+  pass  an expired package is refused  (This package expired on 10 Dec 2026)
+
+No back doors
+  pass  counter cannot edit a balance directly  (permission denied for table customer_packages)
+  pass  counter cannot insert a sale directly  (permission denied for table sales)
+  pass  price list unchanged by counter
+  pass  nobody can read the PIN hash  (permission denied for table staff)
+  pass  counter cannot read the audit log... returns nothing  (hidden by row-level security)
+  pass  counter cannot open reports  (Reports are for managers and the owner)
+  pass  owner can change a price
+
+Customer page
+  pass  anyone with the link sees the customer page
+  pass  page shows name, packages and the promotion
+  pass  a wrong link shows nothing
+  pass  anon cannot read the customers table  (permission denied for table customers)
+  pass  customer leaves a review through the link
+
+Reports and search
+  pass  manager opens today's report
+  pass  report adds up: 5 payments, RM 1950, 3 washes used, 2 discounts approved
+  pass  counter searches by part of a plate
+  pass  search finds both ABC123x customers
+  pass  search by phone finds Lim Wei Jie
+
+Importing old SIS data
+  pass  counter staff cannot import  (Only the owner can import data)
+  pass  owner checks the file (nothing saved)
+  pass  the check saved nothing
+  pass  check summary right: 4 customers, 4 cars, 3 packages, 9 washes, 4 errors
+  pass  each bad row says what is wrong
+  pass  used-up and expired packages are flagged
+  pass  owner imports the file
+  pass  import saved 3 packages
+  pass  Ahmad Faiz: 2 cars, 6 washes left, privacy notice to confirm
+  pass  one-car package is tied to its car
+  pass  running the same file again adds nothing
+  pass  imported package works at the counter on either car
+  pass  staff confirm the privacy notice at the next visit
+  pass  privacy notice now confirmed
+
+Online payment
+  pass  counter sells a package to be paid online
+  pass  sale waits for payment and no package is issued yet
+  pass  the public cannot start a payment  (permission denied for function start_online_payment)
+  pass  staff at another branch cannot start it  (You can only work in your own branch)
+  pass  counter opens a payment link
+  pass  payment for RM 520, reference MA-F6EF11252D23
+  pass  staff cannot attach a checkout link themselves  (permission denied for function attach_checkout)
+  pass  staff cannot mark a payment as paid themselves  (permission denied for function record_payment_event)
+  pass  server stores the gateway link
+  pass  opening a new link replaces the old one
+  pass  old link marked cancelled
+  pass  a paid event for the wrong amount is refused and logged
+  pass  an event for an unknown payment is ignored
+  pass  paid event completes the sale and issues the package
+  pass  repeated webhooks never issue a second package
+  pass  a second payment on the replaced link is flagged for refund
+  pass  approved discount, then waits for the RM 500 online payment
+  pass  cannot switch to "online" at the counter  (Choose how the customer paid at the counter)
+  pass  customer pays cash instead
+  pass  cash instead completes the sale once
+  pass  owner can see gateway events, counter staff cannot
+
+Staff accounts
+  pass  staff cannot create staff rows directly  (permission denied for function admin_create_staff_row)
+  pass  server creates the staff row after the login is made
+  pass  managers cannot change staff  (Only the owner can manage staff)
+  pass  owner raises the new manager's discount limit
+  pass  limit is now RM 80
+  pass  a manager needs a branch  (Choose a branch for this staff member)
+  pass  owner cannot remove their own owner access  (You cannot remove your own owner access)
+  pass  owner deactivates the new manager
+  pass  a deactivated staff member is locked out  (Not signed in as active staff)
+  pass  and sees no customers
+  pass  owner resets the manager's PIN
+  pass  PIN status shows the reset, without exposing any PIN
+  pass  manager sets a new PIN
+
+Prices by car size
+  pass  counter staff cannot set size prices  (new row violates row-level security policy for table "size_prices")
+  pass  owner sets an MPV price for a service
+  pass  MPV is charged the MPV price (RM 110)
+  pass  a car without a size price pays the normal price
+  pass  quantity is capped  (Quantity must be between 1 and 50)
+
+Wash queue
+  pass  counter checks in a registered car
+  pass  linked to the customer automatically, waiting in Bay 1
+  pass  the same car cannot be queued twice  (Car MPV88 is already in the queue)
+  pass  a walk-in car with no record can be queued
+  pass  staff at another branch cannot move it  (You can only work in your own branch)
+  pass  cannot jump from waiting to collected  (A car that is waiting cannot be moved to collected)
+  pass  start washing, with washer name
+  pass  car is ready
+  pass  customer collects
+  pass  walk-in cancelled
+  pass  start, ready and collection times recorded
+  pass  queue numbers: 1 car checked in, 1 collected (cancelled not counted)
+  pass  another branch does not see this queue
+
+End-of-day cash closing
+  pass  manager sees expected cash RM 2190; counter staff see nothing
+  pass  counter staff cannot close the day  (Only a manager or the owner can close the day)
+  pass  a difference needs a note  (The cash is RM 10.00 different from the system. Add a note explaining why.)
+  pass  future days cannot be closed  (That day has not happened yet)
+  pass  manager closes with RM 10 short and a note
+  pass  variance recorded as -RM 10
+  pass  a day can only be closed once  (This day is already closed for this branch)
+  pass  counter staff cannot read closings
+
+Phase 2: marketing
+  pass  customer opts in from their page
+  pass  staff record opt-in at the counter
+  pass  counter staff cannot see marketing lists  (Only a manager or the owner can see marketing lists)
+  pass  audience has only the 2 opted-in customers
+  pass  low-balance group works (1 found: Wash 10: 7 left)
+  pass  segment "inactive" runs
+  pass  segment "expiring" runs
+  pass  segment "no_package" runs
+  pass  unknown segment refused  (Unknown segment)
+  pass  manager creates a campaign
+  pass  2 recipients snapshotted
+  pass  manager marks one sent (WhatsApp link)
+  pass  a customer who opted out after the campaign was made is skipped
+  pass  staff cannot pull the sending batch  (permission denied for function next_campaign_batch)
+  pass  a campaign with nobody in it is refused  (No opted-in customers match this group)
+
+Phase 2: live chat
+  pass  customer sends a message from their page
+  pass  empty message refused  (Type a message first)
+  pass  staff inbox shows it with 1 unread
+  pass  counter staff reply
+  pass  opening the thread marks it read
+  pass  customer sees the reply with the staff first name
+  pass  the public cannot read chats directly  (permission denied for table chat_messages)
+  pass  message flood is limited  (You have sent a lot of messages. Please wait a little, or call us.)
+  pass  a wrong link cannot send
+
+Phase 2: cameras
+  pass  counter staff cannot add cameras  (new row violates row-level security policy for table "cameras")
+  pass  owner adds entry and exit cameras
+  pass  registered car BKL3333 arrives and is queued for its customer
+  pass  the same camera event twice is ignored
+  pass  unknown car is queued as a walk-in
+  pass  unreadable plate is not stored
+  pass  staff cannot fake a camera event  (permission denied for function record_sighting)
+  pass  exit camera marks the ready car as collected
+  pass  car that left with no sale or package use is flagged (BKL3333); car still in the queue is not
+  pass  car that drives off while still in the queue is flagged
+  pass  counter staff cannot see camera alerts  (Only a manager or the owner can see camera alerts)
+
+Phase 2: condition photos
+  pass  staff attach a check-in photo
+  pass  photo path must belong to the car  (Invalid photo path)
+  pass  path tricks refused  (Invalid photo path)
+  pass  another branch cannot add photos  (You can only work in your own branch)
+
+Phase 2: customers buy packages online
+  pass  customer sees 2 packages to buy
+  pass  the public cannot create a purchase directly  (permission denied for function customer_buy_package)
+  pass  server opens an online purchase for the customer
+  pass  online sale waits for payment, no staff attached
+  pass  payment confirmed: the package is on the customer's account
+  pass  customer sees the purchase as completed
+  pass  a one-car package needs the car chosen  (Choose the car for this package)
+  pass  unfinished online purchases are capped per day  (You have several unfinished payments today. Please complete one, or visit the counter.)
+  pass  online package sales show in the daily report
+
+Security check (same query as supabase/security_check.sql)
+  pass  no tables without row-level security, no open functions, no writable balances or audit log
+
+179 passed, 0 failed
+
+----- app live mode -----
+Counter staff
+(node:3147) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+  pass  register a customer
+  pass  search by plate
+  pass  read the price list
+  pass  open the customer profile
+  pass  sell a package at list price
+  pass  sale is completed
+  pass  use one wash
+  pass  history shows purchase and use
+  pass  add a second car (needs approval: customer has an any-car package)
+  pass  sell with a RM40 discount
+  pass  sale waits for approval
+  pass  list approvers
+  pass  wrong manager PIN is refused
+  pass  right manager PIN approves
+  pass  counter sees own requests
+  pass  counter cannot open reports  (Reports are for managers and the owner)
+  pass  counter cannot change prices (no rows changed)
+
+Manager
+  pass  pending add-car request shows
+  pass  manager approves the second car
+  pass  second car is now active
+  pass  daily report adds up
+  pass  sales list for today
+
+Owner
+  pass  change a package price
+  pass  price list shows the new price
+  pass  change a service price
+  pass  staff list
+  pass  check an import file (nothing saved)
+  pass  import it
+  pass  counter cannot import  (Only the owner can import data)
+  pass  imported customer flagged for privacy notice
+  pass  counter confirms the privacy notice
+  pass  counter cannot make a new customer link  (Only a manager or the owner can reissue a link)
+  pass  owner makes a new customer link
+
+Customer page (no login)
+  pass  old link no longer works
+  pass  new link shows packages and promotion
+  pass  customer leaves a review
+
+Operations (size prices, queue, receipt, closing)
+  pass  owner sets an MPV price
+  pass  price list includes size prices
+  pass  owner updates the MPV price (upsert)
+  pass  sell a single wash for the MPV
+  pass  receipt data: items, plate, staff
+  pass  owner removes the MPV price
+  pass  check a car into the queue
+  pass  queue lists it with the customer
+  pass  start, ready, collected
+  pass  queue numbers
+  pass  manager sees expected cash
+  pass  manager closes the day exactly
+  pass  closing recorded with who closed it
+  pass  counter cannot close the day  (Only a manager or the owner can close the day)
+
+Phase 2: customer buys a package on their own page
+  pass  customer sees packages on sale with their own price
+  pass  buying opens a HitPay checkout (through the customer-checkout function)
+  pass  charged the price shown on the page
+  pass  purchase shows as waiting for payment
+  pass  a made-up link cannot buy  (This link is not valid)
+  pass  HitPay confirms payment through the payment-webhook function
+  pass  purchase completed
+  pass  new package is on the customer page
+  pass  online sale shows in the daily report
+
+Phase 2: offers on WhatsApp
+  pass  customer turns offers on from their page
+  pass  counter sees it on the profile
+  pass  counter can switch it off and on (customer asked at the counter)
+  pass  manager picks a customer group
+  pass  counter staff cannot pull the marketing list  (Only a manager or the owner can see marketing lists)
+  pass  manager creates a campaign
+  pass  campaign list shows recipients waiting
+  pass  recipients listed with name and phone
+  pass  counter staff cannot send a campaign  (Only a manager or the owner can do this)
+  pass  manager sends through WhatsApp Business (whatsapp-send function)
+  pass  Meta template message carries the first name and personal link
+  pass  everyone marked sent
+  pass  second campaign to send one by one
+  pass  mark one recipient as sent by hand
+  pass  customer turns offers off from their page
+
+Phase 2: customer messages
+  pass  customer sends a message from their page
+  pass  staff inbox shows it as unread
+  pass  staff open the conversation
+  pass  opening marks it read
+  pass  staff reply
+  pass  customer sees the reply with the staff name
+  pass  empty message refused  (Type a message first)
+
+Phase 2: number-plate cameras
+  pass  owner adds an entry camera
+  pass  owner adds an exit camera
+  pass  cameras listed
+  pass  manager cannot add cameras (no rows added)
+  pass  webhook address for the installer
+  pass  camera with the wrong key is refused
+  pass  registered car arriving is added to the queue
+  pass  unknown car arriving is added as a walk-in
+  pass  plate reads listed for the day
+  pass  car still in the queue is not flagged yet
+  pass  walk-in drives off before anything was sold
+  pass  now it is flagged for checking
+  pass  counter staff cannot see camera alerts  (Only a manager or the owner can see camera alerts)
+  pass  owner switches a camera off
+
+Phase 2: condition photos
+  pass  counter adds a drop-off photo (upload + record)
+  pass  counter adds a pick-up photo
+  pass  photos listed with private signed links
+  pass  signed link opens the photo
+  pass  the public cannot upload photos  (staff only)
+
+Not reachable without the right role
+  pass  public cannot call complete_sale_internal
+  pass  counter staff cannot call complete_sale_internal
+  pass  public cannot call log_audit
+  pass  counter staff cannot call log_audit
+  pass  public cannot call import_legacy
+  pass  counter staff cannot call import_legacy (Only the owner can import data)
+  pass  public cannot call record_payment_event
+  pass  counter staff cannot call record_payment_event
+  pass  public cannot call attach_checkout
+  pass  counter staff cannot call attach_checkout
+  pass  public cannot call admin_create_staff_row
+  pass  counter staff cannot call admin_create_staff_row
+  pass  public cannot call record_sighting
+  pass  counter staff cannot call record_sighting
+  pass  public cannot call next_campaign_batch
+  pass  counter staff cannot call next_campaign_batch
+  pass  public cannot call record_campaign_result
+  pass  counter staff cannot call record_campaign_result
+  pass  public cannot call customer_buy_package
+  pass  counter staff cannot call customer_buy_package
+  pass  public cannot call marketing_audience
+  pass  public cannot call chat_threads
+  pass  public cannot call require_staff
+  pass  anon reads nothing from customers
+  pass  anon reads nothing from vehicles
+  pass  anon reads nothing from customer_packages
+  pass  anon reads nothing from sales
+  pass  anon reads nothing from audit_log
+  pass  anon reads nothing from staff
+  pass  anon reads nothing from reviews
+  pass  anon reads nothing from chat_messages
+  pass  anon reads nothing from campaigns
+  pass  anon reads nothing from campaign_recipients
+  pass  anon reads nothing from cameras
+  pass  anon reads nothing from vehicle_sightings
+  pass  anon reads nothing from job_photos
+  pass  anon reads nothing from payments
+  pass  counter cannot edit a balance directly (permission denied for table customer_packages)
+  pass  counter cannot read the audit log
+
+139 passed, 0 failed
+
+----- server functions -----
+Gateway adapter (HitPay)
+(node:3207) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+  pass  HMAC matches Node crypto
+  pass  amounts convert to sen
+
+Payment link and confirmation
+  pass  counter records an online sale
+  pass  browser pre-check is allowed for the app's address only
+  pass  no login, no payment link
+  pass  staff get a HitPay checkout link
+  pass  HitPay is called on the sandbox with the API key, never the browser
+  pass  amount sent as ringgit (520.00 MYR) with our reference
+  pass  customer name and return address passed on
+  pass  unknown sale is refused
+  pass  webhook with a forged signature is rejected (401)
+  pass  webhook body changed after signing is rejected
+  pass  sale still waiting before payment
+  pass  genuine HitPay webhook completes the sale
+  pass  sale completed and package issued once
+  pass  HitPay retrying the same webhook changes nothing
+  pass  other HitPay event types are accepted and ignored
+  pass  daily report counts the online payment
+
+Staff accounts
+  pass  reads the caller from the token
+  pass  a manager cannot invite staff (403)
+  pass  owner invites a counter staff member
+  pass  new staff row created with the right role
+  pass  unknown role refused
+  pass  a manager without a branch is refused, and the half-made login removed
+  pass  an email already in use is refused
+  pass  owner switches off a staff member's access and login
+  pass  owner cannot demote themselves
+
+Phase 2: customer buys a package online
+  pass  fake link code refused
+  pass  customer gets a HitPay checkout link from their page
+  pass  charged the package price, named for the package
+  pass  payment webhook completes the online purchase
+
+Phase 2: number-plate cameras
+  pass  owner registers an entry camera
+  pass  wrong camera key refused (401)
+  pass  missing camera id refused (400)
+  pass  JSON plate read for a registered car queues it
+  pass  the same camera event twice is ignored
+  pass  Hikvision-style XML is read
+  pass  unknown car from an XML alert is queued as a walk-in
+  pass  camera heartbeats without a plate are accepted and ignored
+
+Phase 2: WhatsApp campaign
+  pass  manager creates a campaign
+  pass  counter staff cannot send campaigns (403)
+  pass  manager sends: 1 sent, 0 failed
+  pass  Meta Cloud API called with an approved template
+  pass  phone sent in international format, with first name and personal link
+  pass  phone format helper
+  pass  sending again does not message anyone twice
+  pass  each recipient recorded as sent through the API
+
+47 passed, 0 failed

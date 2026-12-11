@@ -1,0 +1,12 @@
+{
+  "name": "marvel-autocare-db",
+  "version": "1.0.0",
+  "description": "Marvel Autocare database: migrations, tests and server functions",
+  "scripts": {
+    "test": "node tests/run_tests.mjs"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.3.16"
+  },
+  "private": true
+}

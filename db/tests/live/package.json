@@ -1,0 +1,13 @@
+{
+  "name": "marvel-live-tests",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.0",
+    "@electric-sql/pglite-socket": "^0.3.0"
+  },
+  "description": "Live-mode tests: the app and server functions against PostgREST on the real migrations",
+  "scripts": {
+    "test": "bash run.sh"
+  }
+}

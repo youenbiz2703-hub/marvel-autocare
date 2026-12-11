@@ -1,0 +1,28 @@
+# Supabase CLI settings for Marvel Autocare (used by `supabase functions deploy`).
+project_id = "marvel-autocare"
+
+[functions.payment-create]
+verify_jwt = true
+
+[functions.payment-webhook]
+# Called by the payment gateway, which has no Supabase login. The handler checks
+# the gateway's signature instead.
+verify_jwt = false
+
+[functions.staff-admin]
+verify_jwt = true
+
+[functions.customer-checkout]
+# Called from the customer page, where nobody is signed in. The new publishable
+# keys are not JWTs, so the platform check would refuse them. The handler checks
+# the customer's 64-character link code in the database instead (and the database
+# limits unfinished online purchases per customer per day).
+verify_jwt = false
+
+[functions.anpr-webhook]
+# Called by the number-plate cameras, which have no Supabase login. Protected by
+# the ANPR_WEBHOOK_KEY in each camera's URL instead.
+verify_jwt = false
+
+[functions.whatsapp-send]
+verify_jwt = true

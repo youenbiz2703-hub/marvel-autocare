@@ -1,0 +1,46 @@
+# Runs on every push: the database rules and security check, the app build, and the
+# live-mode suites (the app's Supabase code and the server functions through PostgREST).
+name: checks
+on: [push, pull_request]
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: db } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci || npm install
+      - run: node tests/run_tests.mjs
+  app:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci || npm install
+      - run: npm run build
+  live:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: PostgREST v12
+        run: |
+          curl -sSL -o /tmp/pgrst.tar.xz https://github.com/PostgREST/postgrest/releases/download/v12.2.3/postgrest-v12.2.3-linux-static-x64.tar.xz
+          tar -xJf /tmp/pgrst.tar.xz -C /tmp && /tmp/postgrest --version
+      - run: cd app && (npm ci || npm install)
+      - run: POSTGREST=/tmp/postgrest bash db/tests/live/run.sh
+  functions-deno:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with: { deno-version: v2.x }
+      - name: Type-check the server functions as Supabase runs them
+        working-directory: db/supabase/functions
+        run: |
+          echo '{ "nodeModulesDir": "auto" }' > deno.json
+          for f in */index.ts; do deno check "$f"; done
